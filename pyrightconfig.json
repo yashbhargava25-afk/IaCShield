@@ -1,0 +1,22 @@
+{
+  "include": [
+    "backend",
+    "cli"
+  ],
+  "exclude": [
+    "backend/.venv",
+    "**/__pycache__",
+    "**/.pytest_cache",
+    "frontend/node_modules"
+  ],
+  "extraPaths": [
+    "backend",
+    "cli"
+  ],
+  "venvPath": "backend",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "basic",
+  "reportMissingImports": true,
+  "reportMissingModuleSource": "none"
+}

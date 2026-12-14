@@ -1,0 +1,7 @@
+target-version = "py311"
+src = ["backend", "cli"]
+extend-exclude = [
+    "backend/.venv",
+    "cli/.venv",
+    "frontend/node_modules",
+]

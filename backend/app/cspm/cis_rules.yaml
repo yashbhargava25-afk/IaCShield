@@ -1,0 +1,155 @@
+version: "1.0"
+frameworks:
+  - CIS_AWS_V3
+  - CIS_K8S_V1.8
+  - NIST_800_53
+  - AWS_WELL_ARCHITECTED
+
+severity_weights:
+  CRITICAL: 25.0
+  HIGH: 15.0
+  MEDIUM: 8.0
+  LOW: 3.0
+
+blast_radius_multipliers:
+  ROOT_ACCOUNT_COMPROMISE: 1.40
+  CLUSTER_ADMIN_ESCALATION: 1.35
+  ACCOUNT_WIDE_WILDCARD: 1.30
+  PUBLIC_INTERNET: 1.25
+  UNENCRYPTED_DATA_AT_REST: 1.15
+
+rules:
+  CIS-AWS-2.1.5:
+    framework: CIS_AWS_V3
+    severity: CRITICAL
+    blast_radius: PUBLIC_INTERNET
+    artifact_types:
+      - TERRAFORM_HCL
+    title: "S3 bucket allows public access or disables Public Access Block"
+    description: "Ensure S3 buckets block public ACLs, public policies, and restrict public bucket access."
+
+  CIS-AWS-2.1.1:
+    framework: CIS_AWS_V3
+    severity: MEDIUM
+    blast_radius: UNENCRYPTED_DATA_AT_REST
+    artifact_types:
+      - TERRAFORM_HCL
+    title: "S3 bucket lacks server-side KMS encryption configuration"
+    description: "Ensure all data stored in S3 buckets is encrypted at rest using AWS KMS."
+
+  CIS-AWS-2.3.1:
+    framework: CIS_AWS_V3
+    severity: HIGH
+    blast_radius: UNENCRYPTED_DATA_AT_REST
+    artifact_types:
+      - TERRAFORM_HCL
+    title: "RDS DB instance or EBS volume has storage encryption disabled"
+    description: "Ensure storage_encrypted is set to true with a customer-managed KMS key."
+
+  CIS-AWS-5.2:
+    framework: CIS_AWS_V3
+    severity: HIGH
+    blast_radius: PUBLIC_INTERNET
+    artifact_types:
+      - TERRAFORM_HCL
+    title: "Security group permits unrestricted 0.0.0.0/0 SSH/RDP ingress"
+    description: "Ensure no security group allows ingress from 0.0.0.0/0 or ::/0 to remote server administration ports (22/3389)."
+
+  CIS-AWS-5.6:
+    framework: AWS_WELL_ARCHITECTED
+    severity: MEDIUM
+    blast_radius: PUBLIC_INTERNET
+    artifact_types:
+      - TERRAFORM_HCL
+    title: "EC2 instance metadata service allows IMDSv1 (http_tokens = optional)"
+    description: "Enforce IMDSv2 session tokens (http_tokens = required) to mitigate SSRF credential theft."
+
+  CIS-K8S-5.2.1:
+    framework: CIS_K8S_V1.8
+    severity: CRITICAL
+    blast_radius: CLUSTER_ADMIN_ESCALATION
+    artifact_types:
+      - KUBERNETES_YAML
+    title: "Minimize admission of privileged containers (privileged: true)"
+    description: "Privileged containers share the host kernel and enable trivial node breakout."
+
+  CIS-K8S-5.2.6:
+    framework: CIS_K8S_V1.8
+    severity: HIGH
+    blast_radius: CLUSTER_ADMIN_ESCALATION
+    artifact_types:
+      - KUBERNETES_YAML
+    title: "Minimize admission of root containers (runAsUser: 0)"
+    description: "Containers must run as non-root UIDs with allowPrivilegeEscalation set to false."
+
+  CIS-K8S-5.2.4:
+    framework: CIS_K8S_V1.8
+    severity: HIGH
+    blast_radius: PUBLIC_INTERNET
+    artifact_types:
+      - KUBERNETES_YAML
+    title: "Minimize admission of containers sharing hostNetwork namespace"
+    description: "Do not allow pods to bind directly to the host network namespace."
+
+  CIS-K8S-5.1.3:
+    framework: CIS_K8S_V1.8
+    severity: CRITICAL
+    blast_radius: CLUSTER_ADMIN_ESCALATION
+    artifact_types:
+      - KUBERNETES_YAML
+    title: "Minimize wildcard use in Kubernetes Roles and ClusterRoles"
+    description: "Avoid wildcard verbs or resources in ClusterRole/Role rules to enforce RBAC least privilege."
+
+  IAM-PRIV-ESC-001:
+    framework: CIS_AWS_V3
+    severity: CRITICAL
+    blast_radius: ACCOUNT_WIDE_WILDCARD
+    artifact_types:
+      - AWS_IAM_POLICY
+    title: "IAM policy grants full administrative wildcard (*:*) across all resources"
+    description: "Disallow Action '*' combined with Resource '*' in IAM policies."
+
+  IAM-PRIV-ESC-002:
+    framework: NIST_800_53
+    severity: CRITICAL
+    blast_radius: ACCOUNT_WIDE_WILDCARD
+    artifact_types:
+      - AWS_IAM_POLICY
+    title: "IAM privilege-escalation chain detected (iam:PassRole + compute/serverless execution)"
+    description: "Restrict iam:PassRole with iam:PassedToService and explicit target role ARNs."
+
+  CIS-AWS-1.10:
+    framework: CIS_AWS_V3
+    severity: MEDIUM
+    blast_radius: ROOT_ACCOUNT_COMPROMISE
+    artifact_types:
+      - AWS_IAM_POLICY
+    title: "IAM policy lacks aws:MultiFactorAuthPresent enforcement condition"
+    description: "Require MFA presence on privileged or sensitive IAM Allow statements."
+
+  GUARDDUTY-ROOT-LOGIN:
+    framework: CIS_AWS_V3
+    severity: CRITICAL
+    blast_radius: ROOT_ACCOUNT_COMPROMISE
+    artifact_types:
+      - CLOUD_ALERT_EML
+    title: "AWS GuardDuty/CloudTrail root account console login detected without MFA"
+    description: "Immediate session revocation, MFA enrollment, and root SCP containment required."
+
+  CIS-AWS-3.1-TAMPER:
+    framework: NIST_800_53
+    severity: CRITICAL
+    blast_radius: ROOT_ACCOUNT_COMPROMISE
+    artifact_types:
+      - CLOUD_ALERT_EML
+    title: "CloudTrail audit logging disabled or tampered (StopLogging / DeleteTrail)"
+    description: "Restore CloudTrail multi-region logging immediately and isolate the actor principal."
+
+  GUARDDUTY-S3-PUBLIC-EXPOSURE:
+    framework: CIS_AWS_V3
+    severity: HIGH
+    blast_radius: PUBLIC_INTERNET
+    artifact_types:
+      - CLOUD_ALERT_EML
+    title: "S3 bucket policy modified to expose objects publicly"
+    description: "Apply account/bucket Public Access Block and revert bucket policy."

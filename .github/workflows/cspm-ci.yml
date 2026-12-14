@@ -1,0 +1,109 @@
+name: CloudGuard CSPM CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  backend-security-and-tests:
+    name: Backend SAST, Lint & CSPM Pytest
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cloudguard
+          POSTGRES_PASSWORD: cloudguard_secret
+          POSTGRES_DB: cloudguard_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cloudguard -d cloudguard_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql+asyncpg://cloudguard:cloudguard_secret@localhost:5432/cloudguard_db
+      REDIS_URL: redis://localhost:6379/0
+      CLOUDGUARD_API_KEY: cloudguard_dev_key_2026
+      COMPLIANCE_PASS_THRESHOLD: "80.0"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install backend, CLI & security scanner dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt -r cli/requirements.txt ruff bandit
+
+      - name: Run Ruff static linter
+        run: ruff check backend cli
+
+      - name: Run Bandit SAST scan
+        run: bandit -r backend/app -ll
+
+      - name: Verify Python bytecode compilation
+        run: python -m compileall -q backend/app backend/tests cli
+
+      - name: Initialize DB schema & seed baseline CSPM audits
+        working-directory: backend
+        run: python -m app.db.seed
+
+      - name: Execute CSPM pytest suite
+        working-directory: backend
+        run: pytest -v
+
+  frontend-build:
+    name: Frontend TypeScript & Vite Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm install
+
+      - name: Type-check and build production bundle
+        working-directory: frontend
+        run: npm run build
+
+  compose-validation:
+    name: Docker Compose Config Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml syntax
+        run: docker compose config -q
